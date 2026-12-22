@@ -126,9 +126,14 @@ describe("speakReply", () => {
     expect(out.said.length).toBeLessThan(3);
   });
 
+  test("a short opening sentence is spoken on its own", async () => {
+    const out = await run(true, `const result = clips("The build is fixed. Tests pass now. A much longer sentence that easily stands on its own.");`);
+    expect(out.result).toEqual(["The build is fixed.", "Tests pass now. A much longer sentence that easily stands on its own."]);
+  });
+
   test("short sentences are joined", async () => {
-    const out = await run(true, `const result = clips("Yes. It works. " + "A much longer sentence that easily stands on its own.");`);
-    expect(out.result).toEqual(["Yes. It works. A much longer sentence that easily stands on its own."]);
+    const out = await run(true, `const result = clips("Yes. Sure. " + "A much longer sentence that easily stands on its own.");`);
+    expect(out.result).toEqual(["Yes. Sure. A much longer sentence that easily stands on its own."]);
   });
 
   test("a summary that takes too long is dropped for the start of the reply", async () => {

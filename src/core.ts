@@ -40,13 +40,18 @@ export function interrupt(sessionID?: string): void {
 }
 
 const MIN_CLIP = 40;
+const MIN_FIRST_CLIP = 12;
 
-/** Splits speech at sentence ends, joining very short sentences so it does not sound choppy. */
+/**
+ * Splits speech at sentence ends, joining very short sentences so it does not sound choppy. The
+ * first may be shorter than the rest: the sooner it is generated, the sooner there is sound.
+ */
 export function clips(text: string): string[] {
   const result: string[] = [];
   for (const sentence of text.split(/(?<=[.!?])\s+/)) {
     const last = result.at(-1);
-    if (last !== undefined && last.length < MIN_CLIP) result[result.length - 1] = `${last} ${sentence}`;
+    const minimum = result.length === 1 ? MIN_FIRST_CLIP : MIN_CLIP;
+    if (last !== undefined && last.length < minimum) result[result.length - 1] = `${last} ${sentence}`;
     else result.push(sentence);
   }
   return result;
