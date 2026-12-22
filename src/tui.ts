@@ -1,11 +1,11 @@
-// OpenCode V2 terminal part: adds the `/kokoro` menu.
-import { Plugin } from "@opencode/plugin/tui";
+// The terminal part of the plugin: adds the `/kokoro` menu.
+import type { Definition } from "@opencode/plugin/tui/plugin";
 import { log } from "./log.ts";
 import { handleSlash, type Backend, type Status } from "./menu.ts";
 import { COMMAND_NAME } from "./names.ts";
 import { Speak } from "./rpc.ts";
 
-export default Plugin.define({
+export default {
   id: "kokoro-speak",
   setup(context) {
     const speak = context.client.rpc(Speak);
@@ -48,4 +48,4 @@ export default Plugin.define({
       ],
     }));
   },
-});
+} satisfies Definition;

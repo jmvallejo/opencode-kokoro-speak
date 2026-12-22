@@ -9,46 +9,37 @@ Hear a short spoken summary of each reply in [OpenCode](https://opencode.ai). Sp
 
 ## Requirements
 
-- OpenCode V2 (tested on 2.6.3) or V1 (tested on 1.19.6)
-- [Bun](https://bun.com), to install dependencies
-- About 1.1 GB of disk space: dependencies plus a model of about 100 MB
+- OpenCode V2 (tested on 2.6.3)
+- About 500 MB of disk space: dependencies plus a model of about 100 MB
 - An audio player: `afplay` (built into macOS), or `mpv`, `ffplay` or `aplay` on Linux and WSL
 
-Tested on macOS with Apple silicon. Linux and WSL support is written but has not been tried on a real machine, so reports are welcome.
+Developed on macOS with Apple silicon. CI runs the tests on macOS and Linux, but nobody has listened to it on Linux or WSL yet, so reports are welcome.
 
 ## Install
 
-```bash
-git clone https://github.com/jmvallejo/opencode-kokoro-speak.git
-cd opencode-kokoro-speak
-bun install
-```
-
-Add the folder to `~/.config/opencode/opencode.json`, using its full path:
+Add the package to `~/.config/opencode/opencode.json`:
 
 ```jsonc
-// OpenCode V2
-{ "plugins": ["/full/path/to/opencode-kokoro-speak"] }
-
-// OpenCode V1
-{ "plugin": ["/full/path/to/opencode-kokoro-speak"] }
+{ "plugins": ["opencode-kokoro-speak"] }
 ```
 
-In V2, restart the background service so it picks up the new plugin. This stops running sessions.
+Then restart the background service so it picks up the new plugin. This stops running sessions.
 
 ```bash
 opencode service restart
 ```
 
-Then open OpenCode, type `/kokoro`, turn **Spoken summaries** on and choose **Play a test**. The first time takes longer, because the model is downloaded from Hugging Face.
+Open OpenCode, type `/kokoro`, turn **Spoken summaries** on and choose **Play a test**. The first time takes longer, because the model is downloaded from Hugging Face.
+
+OpenCode V1 is not supported by the npm package.
 
 ## Use
 
-Speech is off by default. In the V2 terminal UI, `/kokoro` opens a menu that stays open until you press Escape. You can also type the arguments directly:
+Speech is off by default. In the terminal UI, `/kokoro` opens a menu that stays open until you press Escape. You can also type the arguments directly:
 
 | Command | Effect |
 | --- | --- |
-| `/kokoro` | Open the menu (V1: show the current settings) |
+| `/kokoro` | Open the menu |
 | `/kokoro status` | Show the current settings |
 | `/kokoro on`, `/kokoro off` | Turn spoken summaries on or off |
 | `/kokoro stop` | Stop the current playback |
@@ -60,11 +51,10 @@ Speech is off by default. In the V2 terminal UI, `/kokoro` opens a menu that sta
 ## Good to know
 
 - **The model decides to speak.** While speech is on, it is asked to call the `speak` tool before writing its answer. Most replies are spoken, but a model can skip it. Tried with Claude and with Gemma 4 on Ollama.
-- **V2 desktop and web apps** can play summaries, but `/kokoro` exists only in the terminal UI.
+- **Desktop and web apps** can play summaries, but `/kokoro` exists only in the terminal UI.
 - **Autocomplete also lists `/kokoro-set`.** It is what receives typed arguments.
-- **V1** has no menu, and the model relays each command's reply.
 - **One-off `opencode run`** can cut audio short, because playback stops when OpenCode exits.
-- Settings are stored in `~/.cache/opencode-kokoro.json`.
+- Settings are stored in `~/.cache/opencode-kokoro.json`, and the model in `~/.cache/opencode-kokoro/`.
 
 ## Troubleshooting
 
@@ -75,14 +65,13 @@ Speech is off by default. In the V2 terminal UI, `/kokoro` opens a menu that sta
 | Nothing plays | Check that an audio player is installed |
 | Anything else | Look in `/tmp/kokoro-speak.log` |
 
-To uninstall, remove the path from `opencode.json`, delete the folder and delete `~/.cache/opencode-kokoro.json`.
+To uninstall, remove the plugin from `opencode.json`, then delete `~/.cache/opencode-kokoro.json` and `~/.cache/opencode-kokoro/`.
 
 ## How it works
 
 | File | Role |
 | --- | --- |
-| `index.ts` | One export for both OpenCode versions |
-| `src/v2.ts`, `src/v1.ts` | OpenCode server adapters |
+| `index.ts`, `src/server.ts` | The server part: tool, prompt and interruption |
 | `src/tui.ts`, `src/menu.ts` | The V2 `/kokoro` menu |
 | `src/rpc.ts` | Calls from the menu to the server |
 | `src/core.ts` | Commands, tool behaviour and system prompt |
@@ -94,6 +83,8 @@ To uninstall, remove the path from `opencode.json`, delete the folder and delete
 The model runs in a child process that starts on first use. `onnxruntime-node` aborts when a Bun process that loaded a model exits, so loading it inside OpenCode would crash OpenCode on exit.
 
 ## Develop
+
+To run a local copy, clone the repository, run `bun install` and put its full path in `plugins` instead of the package name. This needs [Bun](https://bun.com).
 
 ```bash
 bun test     # includes real synthesis, so the first run downloads the model

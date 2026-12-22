@@ -1,7 +1,7 @@
 // Contract between the TUI menu and the server part, which owns the settings and the audio.
-import { Rpc } from "@opencode/plugin/rpc";
+import type { Rpc } from "@opencode/plugin/rpc";
 
-export const Speak = Rpc.define({
+export const Speak = {
   id: "kokoro-speak",
   methods: {
     /** Current settings and the available voices. */
@@ -26,4 +26,4 @@ export const Speak = Rpc.define({
     },
   },
   events: {},
-});
+} as const satisfies Rpc.PortableDefinition;

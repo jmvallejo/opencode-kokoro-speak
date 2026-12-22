@@ -1,5 +1,6 @@
-// OpenCode V2 adapter (@opencode/plugin).
-import { Plugin } from "@opencode/plugin";
+// The server part of the plugin. `@opencode/plugin` is only used for types: its `define`
+// returns its argument, and leaving it out keeps hundreds of megabytes off the install.
+import type { Plugin } from "@opencode/plugin";
 import {
   interrupt,
   runCommand,
@@ -15,7 +16,7 @@ import { log } from "./log.ts";
 import { Speak } from "./rpc.ts";
 import { loadState } from "./state.ts";
 
-export default Plugin.define({
+export default {
   id: "kokoro-speak",
   async setup(ctx) {
     await ctx.tool.transform((editor) => {
@@ -79,4 +80,4 @@ export default Plugin.define({
       interrupt();
     };
   },
-});
+} satisfies Plugin.Plugin;

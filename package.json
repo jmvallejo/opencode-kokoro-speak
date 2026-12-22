@@ -2,9 +2,7 @@
   "name": "opencode-kokoro-speak",
   "version": "0.1.0",
   "description": "Spoken summaries for OpenCode, generated locally with Kokoro",
-  "module": "index.ts",
   "type": "module",
-  "private": true,
   "exports": {
     ".": "./index.ts",
     "./tui": "./src/tui.ts",
@@ -19,12 +17,12 @@
     "test": "bun test"
   },
   "devDependencies": {
-    "@types/bun": "latest",
+    "@opencode/plugin": "^2.6.3",
+    "@types/bun": "^1.3.0",
     "typescript": "^7"
   },
   "dependencies": {
-    "@opencode-ai/plugin": "^1.19.6",
-    "@opencode/plugin": "^2.6.3",
+    "@huggingface/transformers": "^3.5.1",
     "kokoro-js": "^1.2.1"
   },
   "repository": {
@@ -37,5 +35,8 @@
     "tts",
     "kokoro"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "author": "Juan Manuel Vallejo",
+  "homepage": "https://github.com/jmvallejo/opencode-kokoro-speak#readme",
+  "bugs": "https://github.com/jmvallejo/opencode-kokoro-speak/issues"
 }

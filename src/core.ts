@@ -1,4 +1,4 @@
-// Host-independent behaviour shared by the OpenCode V1 and V2 adapters.
+// Behaviour behind the tool and the menu, independent of OpenCode.
 import { log } from "./log.ts";
 import { COMMAND_NAME } from "./names.ts";
 import { playAudio, stopAudio } from "./player.ts";
@@ -7,7 +7,6 @@ import { generateAudio, listVoices } from "./tts.ts";
 
 export { COMMAND_NAME };
 export const TOOL_NAME = "speak";
-export const COMMAND_DESCRIPTION = "Spoken summaries: on | off | stop | status | voices | voice <name> | lang <en-us|en-gb> | test";
 export const TOOL_DESCRIPTION =
   "Speak a short, conversational summary aloud to the user through local text-to-speech. Playback runs in the background.";
 export const TEXT_DESCRIPTION = "Plain spoken English, one to three sentences. No markdown, code, URLs or file paths.";

@@ -1,7 +1,11 @@
 // Runs the model in its own process. onnxruntime-node aborts with a C++ exception when a
 // Bun process that loaded a model exits normally, so it must never live in OpenCode's
 // process, and this one always ends with SIGKILL to skip native teardown.
+import { env } from "@huggingface/transformers";
 import { KokoroTTS, type GenerateOptions } from "kokoro-js";
+import { MODEL_DIR } from "./paths.ts";
+
+env.cacheDir = MODEL_DIR;
 
 export const MODEL_ID = "onnx-community/Kokoro-82M-v1.0-ONNX";
 
