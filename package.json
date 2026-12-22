@@ -1,0 +1,41 @@
+{
+  "name": "opencode-kokoro-speak",
+  "version": "0.1.0",
+  "description": "Spoken summaries for OpenCode, generated locally with Kokoro",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./index.ts",
+    "./tui": "./src/tui.ts",
+    "./rpc": "./src/rpc.ts"
+  },
+  "files": [
+    "index.ts",
+    "src"
+  ],
+  "scripts": {
+    "typecheck": "bun check",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^7"
+  },
+  "dependencies": {
+    "@opencode-ai/plugin": "^1.19.6",
+    "@opencode/plugin": "^2.6.3",
+    "kokoro-js": "^1.2.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jmvallejo/opencode-kokoro-speak.git"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "tts",
+    "kokoro"
+  ],
+  "license": "MIT"
+}
