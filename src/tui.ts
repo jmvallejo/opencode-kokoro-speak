@@ -1,7 +1,7 @@
-// The terminal part of the plugin: adds the `/kokoro` menu.
+// The terminal part of the plugin: asks for replies to be spoken and adds the `/kokoro` menu.
 import type { Definition } from "@opencode/plugin/tui/plugin";
 import { log } from "./log.ts";
-import { handleSlash, type Backend, type Status } from "./menu.ts";
+import { handleSlash, isOnScreen, type Backend, type Status } from "./menu.ts";
 import { COMMAND_NAME } from "./names.ts";
 import { LOG_FILE } from "./paths.ts";
 import { Speak } from "./rpc.ts";
@@ -15,6 +15,13 @@ export default {
       status: async () => (await speak.status({}, options())) as unknown as Status,
       run: async (input) => ((await speak.run({ input }, options())) as { message: string }).message,
     };
+
+    const stopFollowing = context.data.on("session.execution.succeeded", (event) => {
+      const { sessionID } = event.data;
+      if (!isOnScreen(context.ui.router.current(), sessionID)) return;
+      const location = context.data.session.get(sessionID)?.location ?? options().location;
+      speak.speakReply({ sessionID }, { location }).catch((error) => log("could not ask for speech", error));
+    });
 
     const run = (input?: string) =>
       handleSlash(backend, context.ui, input).catch((error) => {
@@ -48,5 +55,7 @@ export default {
         },
       ],
     }));
+
+    return stopFollowing;
   },
 } satisfies Definition;

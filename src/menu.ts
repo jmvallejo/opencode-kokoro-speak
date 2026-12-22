@@ -1,6 +1,6 @@
 // The interactive `/kokoro` menu. It only needs dialogs and toasts, so it can be tested
 // without a terminal. It runs in the TUI process and must not import the speech engine.
-import type { Context } from "@opencode/plugin/tui/context";
+import type { Context, Route } from "@opencode/plugin/tui/context";
 import { COMMAND_NAME } from "./names.ts";
 import type { Lang, State } from "./state.ts";
 
@@ -90,4 +90,12 @@ export async function handleSlash(backend: Backend, ui: UI, input = ""): Promise
   const argument = input.trim().replace(new RegExp(`^/${COMMAND_NAME}(?:\\s+|$)`), "");
   if (argument) await run(backend, ui, argument);
   else await openMenu(backend, ui);
+}
+
+/**
+ * Only a reply finishing on screen is spoken. This is what keeps headless runs silent: there is no
+ * terminal showing their session.
+ */
+export function isOnScreen(route: Route, sessionID: string): boolean {
+  return route.type === "session" && route.sessionID === sessionID;
 }

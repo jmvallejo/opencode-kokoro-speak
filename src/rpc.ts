@@ -24,6 +24,16 @@ export const Speak = {
         additionalProperties: false,
       },
     },
+    /** Speaks the reply a session has just finished, if speech is on. */
+    speakReply: {
+      input: {
+        type: "object",
+        properties: { sessionID: { type: "string" } },
+        required: ["sessionID"],
+        additionalProperties: false,
+      },
+      output: { type: "object" },
+    },
   },
   events: {},
 } as const satisfies Rpc.PortableDefinition;

@@ -2,9 +2,9 @@
 
 Hear a short spoken summary of each reply in [OpenCode](https://opencode.ai). Speech is generated **on your machine** with [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) through [`kokoro-js`](https://www.npmjs.com/package/kokoro-js). There is no TTS server, API key or per-word cost, and your text is not sent anywhere to be spoken.
 
-- **Short summaries, not read-alouds.** The model writes a sentence or three meant for the ear, then answers in text as usual.
+- **Short summaries, not read-alouds.** When a reply finishes, you hear a sentence or three meant for the ear. The text streams as usual.
 - **A menu in the terminal.** Type `/kokoro` to turn speech on or off, choose a voice or play a test.
-- **Stays out of the way.** Playback runs in the background and stops when you send your next message.
+- **Stays out of the way.** Playback runs in the background and stops when you send your next message. Headless runs such as `opencode run` are silent.
 - **28 voices**, American and British English.
 
 ## Requirements
@@ -58,10 +58,10 @@ Speech is off by default. In the terminal UI, `/kokoro` opens a menu that stays 
 
 ## Good to know
 
-- **The model decides to speak.** While speech is on, it is asked to call the `speak` tool before writing its answer. Most replies are spoken, but a model can skip it. Tried with Claude and with Gemma 4 on Ollama.
-- **Desktop and web apps** can play summaries, but `/kokoro` exists only in the terminal UI.
+- **What gets spoken.** The reply in the session on your screen, when it finishes. Short replies are read as they are.
+- **Summaries cost a little.** A longer reply is sent to the model that wrote it in one extra request, without tools or history, to be summarized. If that fails or takes more than 15 seconds, the start of the reply is read. Expect speech a few seconds after the text, and longer with a slow local model.
+- **Terminal UI only.** Desktop, web and headless runs do not speak.
 - **Autocomplete also lists `/kokoro-set`.** It is what receives typed arguments.
-- **One-off `opencode run`** can cut audio short, because playback stops when OpenCode exits.
 - Settings are stored in `~/.cache/opencode-kokoro.json`, and the model and error log in `~/.cache/opencode-kokoro/`.
 - **Audio is not kept.** Speech is generated in memory. On Linux and WSL it is piped to the player. macOS's `afplay` needs a file, so one is written to a folder only you can open and deleted before playback starts.
 
@@ -70,7 +70,7 @@ Speech is off by default. In the terminal UI, `/kokoro` opens a menu that stays 
 | Problem | What to do |
 | --- | --- |
 | `/kokoro` is missing | Run `opencode service restart`, then reopen OpenCode |
-| Test plays, but replies are silent | Check `/kokoro status`, then try a new session |
+| Test plays, but replies are silent | Check `/kokoro status`, and keep the session on screen until the reply finishes |
 | Nothing plays | Check that an audio player is installed |
 | Anything else | Look in `~/.cache/opencode-kokoro/plugin.log` |
 
@@ -80,11 +80,11 @@ To uninstall, remove the plugin from `opencode.json`, then delete `~/.cache/open
 
 | File | Role |
 | --- | --- |
-| `index.ts`, `src/server.ts` | The server part: tool, prompt and interruption |
-| `src/tui.ts`, `src/menu.ts` | The V2 `/kokoro` menu |
+| `index.ts`, `src/server.ts` | The server part: speaking replies and interruption |
+| `src/tui.ts`, `src/menu.ts` | The terminal part: the `/kokoro` menu and asking for replies to be spoken |
 | `src/rpc.ts` | Calls from the menu to the server |
-| `src/core.ts` | Commands, tool behaviour and system prompt |
-| `src/instructions.ts` | Adds the prompt, including for `claude-agent` models |
+| `src/core.ts` | Commands and what gets spoken |
+| `src/reply.ts` | Finds the finished reply and words the summary request |
 | `src/tts.ts`, `src/tts-worker.ts` | Speech generation |
 | `src/player.ts` | Background playback and interruption |
 | `src/state.ts` | Saved settings |

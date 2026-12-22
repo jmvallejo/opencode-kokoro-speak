@@ -1,18 +1,12 @@
-// Behaviour behind the tool and the menu, independent of OpenCode.
+// Behaviour behind spoken replies and the menu, independent of OpenCode.
 import { log } from "./log.ts";
 import { COMMAND_NAME } from "./names.ts";
 import { playAudio, stopAudio } from "./player.ts";
+import { summaryPrompt } from "./reply.ts";
 import { isLang, loadState, saveState } from "./state.ts";
 import { generateAudio, listVoices } from "./tts.ts";
 
 export { COMMAND_NAME };
-export const TOOL_NAME = "speak";
-export const TOOL_DESCRIPTION =
-  "Speak a short, conversational summary aloud to the user through local text-to-speech. Playback runs in the background.";
-export const TEXT_DESCRIPTION = "Plain spoken English, one to three sentences. No markdown, code, URLs or file paths.";
-
-export const SYSTEM_PROMPT = `# Spoken summaries
-The user has turned on spoken summaries, so calling the speech tool is mandatory in every reply, even a one-line one. In every reply, once any other tool work is done and you are ready to give your final answer, first call the \`${TOOL_NAME}\` tool exactly once with a short, conversational summary of that answer: one to three sentences of plain spoken English, with no markdown, code, URLs or file paths. Then write your full answer as text. Call the tool before the answer text, not after it, and do not mention the tool or the fact that you are speaking.`;
 
 const MAX_CHARS = 600;
 
@@ -32,33 +26,87 @@ export function toSpeech(text: string): string {
   return end > 0 ? head.slice(0, end + 1) : head;
 }
 
-// Bumped on every interruption so that audio still being generated is not played late.
+// Bumped on every interruption so that audio still being prepared is not played late.
 let epoch = 0;
+/** The session whose reply is being summarized or spoken. */
+let speaking: string | undefined;
 
-export function interrupt(): void {
+/** Silences playback. Given a session, only if it is that session's reply. */
+export function interrupt(sessionID?: string): void {
+  if (sessionID !== undefined && sessionID !== speaking) return;
   epoch++;
+  speaking = undefined;
   stopAudio();
 }
 
-async function say(text: string, voice: string): Promise<boolean> {
-  const started = ++epoch;
-  const audio = await generateAudio(text, voice);
+const MIN_CLIP = 40;
+
+/** Splits speech at sentence ends, joining very short sentences so it does not sound choppy. */
+export function clips(text: string): string[] {
+  const result: string[] = [];
+  for (const sentence of text.split(/(?<=[.!?])\s+/)) {
+    const last = result.at(-1);
+    if (last !== undefined && last.length < MIN_CLIP) result[result.length - 1] = `${last} ${sentence}`;
+    else result.push(sentence);
+  }
+  return result;
+}
+
+/**
+ * Speaks one sentence at a time, so sound starts without waiting for the whole text. Resolves when
+ * the first one starts playing; each next one is generated while the one before it plays.
+ */
+async function say(text: string, voice: string, started = ++epoch): Promise<boolean> {
+  const [first = "", ...rest] = clips(text);
+  const audio = await generateAudio(first, voice);
   if (started !== epoch) return false;
-  playAudio(audio);
+  let player = playAudio(audio);
+  void (async () => {
+    for (const clip of rest) {
+      const [next] = await Promise.all([generateAudio(clip, voice), player.exited]);
+      if (started !== epoch) return;
+      player = playAudio(next);
+    }
+  })().catch((error) => log("speaking stopped early", error));
   return true;
 }
 
-/** Backs the `speak` tool. Returns a message for the model instead of throwing. */
-export async function speak(text: string): Promise<string> {
+/** How long to wait for a summary before reading the start of the reply instead. */
+export const SUMMARY_TIMEOUT_MS = 15_000;
+
+/** Replies shorter than this are read as they are, without asking a model to summarize. */
+export const SHORT_REPLY = 240;
+
+/**
+ * Speaks a finished reply if speech is on. Returns what was spoken. `summarize` sends a prompt to
+ * a model; if it fails, the start of the reply is read instead.
+ */
+export async function speakReply(
+  sessionID: string,
+  reply: string,
+  summarize: (prompt: string, signal: AbortSignal) => Promise<string>,
+  timeout = SUMMARY_TIMEOUT_MS,
+): Promise<string | undefined> {
   const state = await loadState();
-  if (!state.enabled) return `Spoken summaries are off. The user can enable them with /${COMMAND_NAME} on.`;
-  const speech = toSpeech(text);
-  if (!speech) return "Nothing to speak.";
+  if (!state.enabled) return;
+  const started = ++epoch;
+  speaking = sessionID;
+  stopAudio();
+  let speech = toSpeech(reply);
+  if (reply.length > SHORT_REPLY || !speech) {
+    try {
+      const signal = AbortSignal.timeout(timeout);
+      const late = new Promise<never>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+      speech = toSpeech(await Promise.race([summarize(summaryPrompt(reply), signal), late])) || speech;
+    } catch (error) {
+      log("summary failed, reading the start of the reply", error);
+    }
+  }
+  if (!speech || started !== epoch) return;
   try {
-    return (await say(speech, state.voice)) ? "Speaking. Now write your full answer as text, once." : "Skipped: interrupted.";
+    return (await say(speech, state.voice, started)) ? speech : undefined;
   } catch (error) {
-    log("speak failed", error);
-    return `Could not speak: ${error instanceof Error ? error.message : String(error)}`;
+    log("speaking the reply failed", error);
   }
 }
 
