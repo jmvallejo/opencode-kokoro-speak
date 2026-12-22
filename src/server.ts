@@ -13,8 +13,10 @@ import {
 } from "./core.ts";
 import { addInstructions } from "./instructions.ts";
 import { log } from "./log.ts";
+import { LOG_FILE } from "./paths.ts";
 import { Speak } from "./rpc.ts";
 import { loadState } from "./state.ts";
+import { stopWorker } from "./tts.ts";
 
 export default {
   id: "kokoro-speak",
@@ -43,7 +45,7 @@ export default {
       run: async (input) => ({
         message: await runCommand((input as { input: string }).input).catch((error) => {
           log("command failed", error);
-          return "/kokoro failed. See /tmp/kokoro-speak.log.";
+          return `/kokoro failed. See ${LOG_FILE}.`;
         }),
       }),
     });
@@ -78,6 +80,7 @@ export default {
     return () => {
       controller.abort();
       interrupt();
+      stopWorker(); // a reload starts over, so this one would be left running
     };
   },
 } satisfies Plugin.Plugin;

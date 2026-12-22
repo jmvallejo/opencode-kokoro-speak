@@ -3,6 +3,7 @@ import type { Definition } from "@opencode/plugin/tui/plugin";
 import { log } from "./log.ts";
 import { handleSlash, type Backend, type Status } from "./menu.ts";
 import { COMMAND_NAME } from "./names.ts";
+import { LOG_FILE } from "./paths.ts";
 import { Speak } from "./rpc.ts";
 
 export default {
@@ -18,7 +19,7 @@ export default {
     const run = (input?: string) =>
       handleSlash(backend, context.ui, input).catch((error) => {
         log("menu failed", error);
-        context.ui.toast.show({ title: "Kokoro", message: "Something went wrong. See /tmp/kokoro-speak.log.", variant: "error" });
+        context.ui.toast.show({ title: "Kokoro", message: `Something went wrong. See ${LOG_FILE}.`, variant: "error" });
       });
 
     // OpenCode only passes typed text to commands that take arguments, and picking one of those

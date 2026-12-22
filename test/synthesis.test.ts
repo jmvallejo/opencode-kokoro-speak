@@ -7,22 +7,20 @@ const tts = join(import.meta.dir, "../src/tts.ts");
 // Both ways a host can end. `process.exit()` used to abort with code 134.
 for (const ending of ["", "process.exit(0);"]) {
   test(
-    `synthesizes, cleans up, and the host ${ending ? "can call process.exit()" : "exits by itself"}`,
+    `synthesizes in memory, and the host ${ending ? "can call process.exit()" : "exits by itself"}`,
     async () => {
       const script = `
         const { generateAudio, isModelLoaded } = await import(${JSON.stringify(tts)});
         const before = isModelLoaded();
-        const [first, second] = await Promise.all([
+        const results = await Promise.all([
           generateAudio("One.", "af_heart"),
           generateAudio("Two.", "bf_emma"),
         ]);
         console.log(JSON.stringify({
           before,
-          firstExists: await Bun.file(first).exists(),
-          secondBytes: Bun.file(second).size,
-          header: await Bun.file(second).slice(0, 4).text(),
+          headers: results.map((audio) => new TextDecoder().decode(audio.slice(0, 4))),
+          bytes: results.map((audio) => audio.length),
         }));
-        await Bun.file(second).delete();
         ${ending}
       `;
       const child = Bun.spawn([process.execPath, "-e", script], { stdout: "pipe", stderr: "pipe" });
@@ -30,9 +28,28 @@ for (const ending of ["", "process.exit(0);"]) {
       expect(err).toBe("");
       expect(code).toBe(0);
       const result = JSON.parse(out);
-      expect(result).toMatchObject({ before: false, firstExists: false, header: "RIFF" });
-      expect(result.secondBytes).toBeGreaterThan(10_000);
+      expect(result).toMatchObject({ before: false, headers: ["RIFF", "RIFF"] });
+      for (const bytes of result.bytes) expect(bytes).toBeGreaterThan(10_000);
     },
     600_000,
   );
 }
+
+test("a stopped speech process is replaced on the next request", async () => {
+  const script = `
+    const { generateAudio, stopWorker, isModelLoaded } = await import(${JSON.stringify(tts)});
+    await generateAudio("One.", "af_heart");
+    const interrupted = generateAudio("Two.", "af_heart").then(() => "finished", () => "failed");
+    await Bun.sleep(20);
+    stopWorker();
+    const stopped = !isModelLoaded();
+    const after = await generateAudio("Three.", "af_heart");
+    console.log(JSON.stringify({ interrupted: await interrupted, stopped, bytes: after.length }));
+  `;
+  const child = Bun.spawn([process.execPath, "-e", script], { stdout: "pipe", stderr: "pipe" });
+  const [out, code] = await Promise.all([child.stdout.text(), child.exited]);
+  expect(code).toBe(0);
+  const result = JSON.parse(out);
+  expect(result).toMatchObject({ interrupted: "failed", stopped: true });
+  expect(result.bytes).toBeGreaterThan(10_000);
+}, 600_000);

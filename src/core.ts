@@ -42,9 +42,9 @@ export function interrupt(): void {
 
 async function say(text: string, voice: string): Promise<boolean> {
   const started = ++epoch;
-  const file = await generateAudio(text, voice);
+  const audio = await generateAudio(text, voice);
   if (started !== epoch) return false;
-  playAudio(file);
+  playAudio(audio);
   return true;
 }
 

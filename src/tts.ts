@@ -1,11 +1,11 @@
 import { closeSync, openSync } from "node:fs";
-import { unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { log, LOG_FILE } from "./log.ts";
+import { log } from "./log.ts";
+import { DATA_DIR, LOG_FILE, privateDir } from "./paths.ts";
 import type { Lang } from "./state.ts";
 import type { Request, Response } from "./tts-worker.ts";
 
-type Pending = { resolve: () => void; reject: (error: Error) => void };
+type Pending = { child: Bun.Subprocess; resolve: (audio: Uint8Array) => void; reject: (error: Error) => void };
 
 const pending = new Map<number, Pending>();
 let worker: Bun.Subprocess | undefined;
@@ -22,7 +22,8 @@ export function stopWorker(): void {
 process.once("exit", stopWorker);
 
 function startWorker(): Bun.Subprocess {
-  const errors = openSync(LOG_FILE, "a");
+  privateDir(DATA_DIR);
+  const errors = openSync(LOG_FILE, "a", 0o600);
   try {
     const child = Bun.spawn([process.execPath, join(import.meta.dir, "tts-worker.ts")], {
       // Keeps a project's bunfig.toml and .env away from the worker.
@@ -30,19 +31,20 @@ function startWorker(): Bun.Subprocess {
       // Lets OpenCode's own compiled executable act as the `bun` CLI.
       env: { ...process.env, BUN_BE_BUN: "1" },
       stdio: ["ignore", "ignore", errors],
-      serialization: "json",
+      serialization: "advanced", // carries the audio bytes
       ipc(message: Response) {
         const request = pending.get(message.id);
         pending.delete(message.id);
-        if (message.error) request?.reject(new Error(message.error));
-        else request?.resolve();
+        if (message.audio) request?.resolve(message.audio);
+        else request?.reject(new Error(message.error ?? "no audio was generated"));
       },
       onExit(proc, code, signal) {
         if (worker === proc) worker = undefined;
-        for (const request of pending.values()) {
+        for (const [id, request] of pending) {
+          if (request.child !== proc) continue;
+          pending.delete(id);
           request.reject(new Error(`speech process ended (${signal ?? code}), see ${LOG_FILE}`));
         }
-        pending.clear();
       },
     });
     return child;
@@ -64,19 +66,17 @@ export function listVoices(langFilter?: Lang): string[] {
   return names.filter((name) => name.startsWith(prefix));
 }
 
-let previousFile: string | undefined;
 let queue: Promise<unknown> = Promise.resolve();
 
-async function synthesize(text: string, voice: string): Promise<string> {
+async function synthesize(text: string, voice: string): Promise<Uint8Array> {
   if (!listVoices().includes(voice)) throw new Error(`Unknown voice "${voice}"`);
-  const file = `/tmp/opencode-kokoro-${Date.now()}.wav`;
   const child = (worker ??= startWorker());
   const id = ++nextId;
   child.ref(); // wait for the reply, but never keep the host alive while idle
   try {
-    await new Promise<void>((resolve, reject) => {
-      pending.set(id, { resolve, reject });
-      child.send({ id, text, voice, file } satisfies Request);
+    return await new Promise<Uint8Array>((resolve, reject) => {
+      pending.set(id, { child, resolve, reject });
+      child.send({ id, text, voice } satisfies Request);
     });
   } catch (error) {
     log("synthesis failed", error);
@@ -85,13 +85,10 @@ async function synthesize(text: string, voice: string): Promise<string> {
     pending.delete(id);
     child.unref();
   }
-  if (previousFile && previousFile !== file) await unlink(previousFile).catch(() => {});
-  previousFile = file;
-  return file;
 }
 
-/** Writes a .wav file and returns its path. Calls run one at a time. */
-export function generateAudio(text: string, voice: string): Promise<string> {
+/** Returns the speech as .wav bytes; nothing is written to disk. Calls run one at a time. */
+export function generateAudio(text: string, voice: string): Promise<Uint8Array> {
   const result = queue.then(() => synthesize(text, voice));
   queue = result.catch(() => {});
   return result;

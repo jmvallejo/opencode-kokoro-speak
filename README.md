@@ -33,6 +33,14 @@ Open OpenCode, type `/kokoro`, turn **Spoken summaries** on and choose **Play a 
 
 OpenCode V1 is not supported by the npm package.
 
+## Update
+
+Restarting OpenCode does not update an installed plugin. Run:
+
+```bash
+opencode plugin update opencode-kokoro-speak
+```
+
 ## Use
 
 Speech is off by default. In the terminal UI, `/kokoro` opens a menu that stays open until you press Escape. You can also type the arguments directly:
@@ -54,7 +62,8 @@ Speech is off by default. In the terminal UI, `/kokoro` opens a menu that stays 
 - **Desktop and web apps** can play summaries, but `/kokoro` exists only in the terminal UI.
 - **Autocomplete also lists `/kokoro-set`.** It is what receives typed arguments.
 - **One-off `opencode run`** can cut audio short, because playback stops when OpenCode exits.
-- Settings are stored in `~/.cache/opencode-kokoro.json`, and the model in `~/.cache/opencode-kokoro/`.
+- Settings are stored in `~/.cache/opencode-kokoro.json`, and the model and error log in `~/.cache/opencode-kokoro/`.
+- **Audio is not kept.** Speech is generated in memory. On Linux and WSL it is piped to the player. macOS's `afplay` needs a file, so one is written to a folder only you can open and deleted before playback starts.
 
 ## Troubleshooting
 
@@ -63,7 +72,7 @@ Speech is off by default. In the terminal UI, `/kokoro` opens a menu that stays 
 | `/kokoro` is missing | Run `opencode service restart`, then reopen OpenCode |
 | Test plays, but replies are silent | Check `/kokoro status`, then try a new session |
 | Nothing plays | Check that an audio player is installed |
-| Anything else | Look in `/tmp/kokoro-speak.log` |
+| Anything else | Look in `~/.cache/opencode-kokoro/plugin.log` |
 
 To uninstall, remove the plugin from `opencode.json`, then delete `~/.cache/opencode-kokoro.json` and `~/.cache/opencode-kokoro/`.
 

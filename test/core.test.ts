@@ -1,14 +1,18 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { chmodSync, closeSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { toSpeech } from "../src/core.ts";
-import { isPlaying, playAudio, playerCommand, stopAudio } from "../src/player.ts";
+import { privateDir } from "../src/paths.ts";
+import { findPlayer, isPlaying, openUnlinked, playAudio, stopAudio, type Player } from "../src/player.ts";
 import { DEFAULT_STATE, loadState, saveState } from "../src/state.ts";
 import { isModelLoaded, listVoices } from "../src/tts.ts";
 
 const dir = await mkdtemp(join(tmpdir(), "kokoro-test-"));
 afterAll(() => rm(dir, { recursive: true, force: true }));
+
+const mode = (path: string) => statSync(path).mode & 0o777;
 
 describe("state", () => {
   test("defaults, persistence and bad input", async () => {
@@ -36,22 +40,48 @@ describe("voices", () => {
   });
 });
 
-describe("player", () => {
-  const only = (name: string) => (candidate: string) => (candidate === name ? name : null);
-
-  test("command per platform with fallbacks", () => {
-    expect(playerCommand("a.wav", "darwin", only("afplay"))).toEqual(["afplay", "a.wav"]);
-    expect(playerCommand("a.wav", "linux", (name) => name)).toEqual(["mpv", "--no-video", "--really-quiet", "a.wav"]);
-    expect(playerCommand("a.wav", "linux", only("ffplay"))).toEqual([
-      "ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "a.wav",
-    ]);
-    expect(playerCommand("a.wav", "linux", only("aplay"))).toEqual(["aplay", "a.wav"]);
-    expect(playerCommand("a.wav", "linux", () => null)).toBeUndefined();
+describe("private files", () => {
+  test("folders are tightened to the current user", () => {
+    const path = join(dir, "loose");
+    mkdirSync(path);
+    chmodSync(path, 0o755);
+    expect(mode(privateDir(path))).toBe(0o700);
   });
 
+  test("audio on disk has no name by the time it can be read", () => {
+    const audioDir = join(dir, "audio");
+    const fd = openUnlinked(new TextEncoder().encode("audio bytes"), audioDir);
+    expect(readdirSync(audioDir)).toEqual([]);
+    expect(mode(audioDir)).toBe(0o700);
+    expect(readFileSync(fd, "utf8")).toBe("audio bytes");
+    closeSync(fd);
+  });
+});
+
+describe("player", () => {
+  const only = (name: string) => (candidate: string) => (candidate === name ? name : null);
+  const audio = new TextEncoder().encode("audio bytes");
+
+  test("picks a player per platform with fallbacks", () => {
+    expect(findPlayer("darwin", only("afplay"))).toMatchObject({ input: "file", command: ["afplay", "/dev/fd/3"] });
+    expect(findPlayer("linux", (name) => name)?.command[0]).toBe("mpv");
+    expect(findPlayer("linux", only("ffplay"))?.command[0]).toBe("ffplay");
+    expect(findPlayer("linux", only("aplay"))?.command[0]).toBe("aplay");
+    expect(findPlayer("linux", () => null)).toBeUndefined();
+  });
+
+  // The child checks that it received exactly the bytes, through each way of passing them.
+  for (const [input, source] of [["stdin", "-"], ["file", "/dev/fd/3"]] as const) {
+    test(`hands the audio to the player through ${input}`, async () => {
+      const command = ["sh", "-c", `test "$(cat ${source})" = "audio bytes"`];
+      expect(await playAudio(audio, { command, input }).exited).toBe(0);
+    });
+  }
+
   test("does not block, interrupts the previous playback, and stops", async () => {
-    const first = playAudio("unused", ["sleep", "30"]);
-    const second = playAudio("unused", ["sleep", "30"]);
+    const sleeper: Player = { command: ["sleep", "30"], input: "stdin" };
+    const first = playAudio(audio, sleeper);
+    const second = playAudio(audio, sleeper);
     await first.exited;
     expect(first.signalCode).toBe("SIGKILL");
     expect(second.killed).toBe(false);

@@ -20,10 +20,14 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun check
       - run: bun test
-      # Hosted Linux runners have no sound card, so SDL discards the audio.
+      # Hosted Linux runners have no sound card, so every player is pointed at a silent output.
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg mpv alsa-utils
+          echo 'pcm.!default { type null }' > ~/.asoundrc
+          mkdir -p ~/.config/mpv && echo 'ao=null' > ~/.config/mpv/mpv.conf
       - if: runner.os == 'Linux'
-        run: bun test/ci/playback.ts
+        run: bun test/ci/playback.ts mpv ffplay aplay
         env:
           SDL_AUDIODRIVER: dummy

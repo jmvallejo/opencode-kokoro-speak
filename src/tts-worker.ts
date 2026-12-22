@@ -13,11 +13,12 @@ export interface Request {
   id: number;
   text: string;
   voice: string;
-  file: string;
 }
 
 export interface Response {
   id: number;
+  /** A complete .wav file, held in memory. */
+  audio?: Uint8Array;
   error?: string;
 }
 
@@ -32,12 +33,12 @@ function loadModel(): Promise<KokoroTTS> {
   return model;
 }
 
-async function handle({ id, text, voice, file }: Request): Promise<void> {
+async function handle({ id, text, voice }: Request): Promise<void> {
   const response: Response = { id };
   try {
     const tts = await loadModel();
     const audio = await tts.generate(text, { voice: voice as GenerateOptions["voice"] });
-    await audio.save(file);
+    response.audio = new Uint8Array(audio.toWav());
   } catch (error) {
     response.error = error instanceof Error ? (error.stack ?? error.message) : String(error);
   }

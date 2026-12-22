@@ -1,6 +1,6 @@
 {
   "name": "opencode-kokoro-speak",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Spoken summaries for OpenCode, generated locally with Kokoro",
   "type": "module",
   "exports": {
