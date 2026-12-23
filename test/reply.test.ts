@@ -69,7 +69,7 @@ describe("speakReply", () => {
         stopAudio() {},
       }));
       const finishClip = async () => { playing.shift()?.(); await Bun.sleep(10); };
-      const { speakReply, interrupt, clips } = await import(${JSON.stringify(join(src, "core.ts"))});
+      const { speakReply, interrupt, clips, runCommand } = await import(${JSON.stringify(join(src, "core.ts"))});
       let asked = 0;
       const summarize = async () => (asked++, "A **short** summary.");
       const long = "word ".repeat(100);
@@ -124,6 +124,48 @@ describe("speakReply", () => {
       const result = playing.length;`);
     expect(out.result).toBe(0);
     expect(out.said.length).toBeLessThan(3);
+  });
+
+  test("the first reply wins and later ones are dropped, not queued", async () => {
+    const out = await run(true, `
+      const first = await speakReply("a", "First.", summarize) ?? null;
+      const during = await speakReply("b", long, summarize) ?? null;
+      const test = await runCommand("test");
+      await finishClip();
+      const after = await speakReply("b", "Third.", summarize) ?? null;
+      const result = { first, during, test, after };`);
+    expect(out.result).toMatchObject({ first: "First.", during: null, after: "Third." });
+    expect(out.result.test).toContain("already playing");
+    expect(out.said).toEqual(["First.", "Third."]);
+    expect(out.asked).toBe(0); // no summary is paid for when it could not be spoken
+  });
+
+  test("the floor is held until the last sentence has played", async () => {
+    const out = await run(true, `
+      await speakReply("a", ${long3}, summarize);
+      await finishClip(); await finishClip();
+      const during = await speakReply("b", "Other.", summarize) ?? null;
+      await finishClip();
+      const after = await speakReply("b", "Other.", summarize) ?? null;
+      const result = { during, after };`);
+    expect(out.result).toEqual({ during: null, after: "Other." });
+  });
+
+  test("a newer reply from the same session replaces its own", async () => {
+    const out = await run(true, `
+      await speakReply("a", "Old.", summarize);
+      const result = await speakReply("a", "New.", summarize);`);
+    expect(out.result).toBe("New.");
+  });
+
+  test("the floor is free again after an interrupt, a stop or a failure", async () => {
+    const out = await run(true, `
+      const result = [];
+      const next = async () => { result.push(await speakReply("b", "Next.", summarize) ?? null); interrupt(); };
+      await speakReply("a", "One.", summarize); interrupt("a"); await next();
+      await speakReply("a", "Two.", summarize); await runCommand("stop"); await next();
+      await speakReply("a", "\`\`\`js\\ncode()\\n\`\`\`", async () => ""); await next();`);
+    expect(out.result).toEqual(["Next.", "Next.", "Next."]);
   });
 
   test("a short opening sentence is spoken on its own", async () => {

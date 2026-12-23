@@ -6,6 +6,7 @@
 Hear a short spoken summary of each reply in [OpenCode](https://opencode.ai). Speech is generated **on your machine** with [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) through [`kokoro-js`](https://www.npmjs.com/package/kokoro-js). There is no TTS server, speech API or extra API key. Summaries of longer replies are written by the model you are already using, which [costs a few tokens](#good-to-know).
 
 - **Short summaries, not read-alouds.** When a reply finishes, you hear a sentence or three meant for the ear. The text streams as usual.
+- **One voice at a time.** With several sessions open, the first to speak is left to finish.
 - **A menu in the terminal.** Type `/kokoro` to turn speech on or off, choose a voice or play a test.
 - **Stays out of the way.** Playback runs in the background and stops when you send your next message. Headless runs such as `opencode run` are silent.
 - **28 voices**, American and British English.
@@ -47,7 +48,7 @@ Speech is off by default. In the terminal UI, `/kokoro` opens a menu that stays 
 | `/kokoro` | Open the menu |
 | `/kokoro status` | Show the current settings |
 | `/kokoro on`, `/kokoro off` | Turn spoken summaries on or off |
-| `/kokoro stop` | Stop the current playback |
+| `/kokoro stop` | Stop the current playback, whichever session it came from |
 | `/kokoro voices [en-us\|en-gb]` | List voices |
 | `/kokoro voice <name>` | Choose a voice |
 | `/kokoro lang <en-us\|en-gb>` | Choose a language |
@@ -56,6 +57,7 @@ Speech is off by default. In the terminal UI, `/kokoro` opens a menu that stays 
 ## Good to know
 
 - **What gets spoken.** The reply in the session on your screen, when it finishes. Short replies are read as they are.
+- **First one wins.** If a reply finishes while another is being summarized or spoken, in any session, it is not spoken, then or later. A newer reply from the same session replaces its own.
 - **Summaries cost a little.** A longer reply is sent to the model that wrote it in one extra request, without tools or history, to be summarized. If that fails or takes more than 15 seconds, the start of the reply is read. Expect speech a few seconds after the text, and longer with a slow local model.
 - **Terminal UI only.** Desktop, web and headless runs do not speak.
 - **Autocomplete also lists `/kokoro-set`.** It is what receives typed arguments.
@@ -83,6 +85,7 @@ To uninstall, run `opencode plugin remove opencode-kokoro-speak`, then delete `~
 | `src/core.ts` | Commands and what gets spoken |
 | `src/reply.ts` | Finds the finished reply and words the summary request |
 | `src/tts.ts`, `src/tts-worker.ts` | Speech generation |
+| `src/floor.ts` | One voice at a time across processes, and stopping it |
 | `src/player.ts` | Background playback and interruption |
 | `src/state.ts` | Saved settings |
 

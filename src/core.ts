@@ -1,4 +1,5 @@
 // Behaviour behind spoken replies and the menu, independent of OpenCode.
+import { stopEveryone, takeFloor } from "./floor.ts";
 import { log } from "./log.ts";
 import { COMMAND_NAME } from "./names.ts";
 import { playAudio, stopAudio } from "./player.ts";
@@ -31,12 +32,29 @@ let epoch = 0;
 /** The session whose reply is being summarized or spoken. */
 let speaking: string | undefined;
 
-/** Silences playback. Given a session, only if it is that session's reply. */
+/** Set while this process holds the floor, which is from claiming a reply until it has been said. */
+let release: (() => void) | undefined;
+
+/** Gives the floor back so that other sessions can speak. */
+function yieldFloor(): void {
+  speaking = undefined;
+  release?.();
+  release = undefined;
+}
+
+/** Silences this process's playback. Given a session, only if it is that session's reply. */
 export function interrupt(sessionID?: string): void {
   if (sessionID !== undefined && sessionID !== speaking) return;
   epoch++;
-  speaking = undefined;
   stopAudio();
+  yieldFloor();
+}
+
+/** False if someone is already speaking, here or in another process. */
+function claimFloor(): boolean {
+  if (release) return false;
+  release = takeFloor(() => interrupt());
+  return release !== undefined;
 }
 
 const MIN_CLIP = 40;
@@ -59,9 +77,10 @@ export function clips(text: string): string[] {
 
 /**
  * Speaks one sentence at a time, so sound starts without waiting for the whole text. Resolves when
- * the first one starts playing; each next one is generated while the one before it plays.
+ * the first one starts playing; each next one is generated while the one before it plays. The
+ * floor is given back after the last one.
  */
-async function say(text: string, voice: string, started = ++epoch): Promise<boolean> {
+async function say(text: string, voice: string, started: number): Promise<boolean> {
   const [first = "", ...rest] = clips(text);
   const audio = await generateAudio(first, voice);
   if (started !== epoch) return false;
@@ -72,7 +91,12 @@ async function say(text: string, voice: string, started = ++epoch): Promise<bool
       if (started !== epoch) return;
       player = playAudio(next);
     }
-  })().catch((error) => log("speaking stopped early", error));
+    await player.exited;
+    if (started === epoch) yieldFloor();
+  })().catch((error) => {
+    log("speaking stopped early", error);
+    if (started === epoch) yieldFloor();
+  });
   return true;
 }
 
@@ -83,8 +107,10 @@ export const SUMMARY_TIMEOUT_MS = 15_000;
 export const SHORT_REPLY = 240;
 
 /**
- * Speaks a finished reply if speech is on. Returns what was spoken. `summarize` sends a prompt to
- * a model; if it fails, the start of the reply is read instead.
+ * Speaks a finished reply if speech is on and nobody else is speaking: the first one wins, and
+ * later ones are dropped. A newer reply from the same session replaces its own. Returns what was
+ * spoken. `summarize` sends a prompt to a model; if it fails, the start of the reply is read
+ * instead.
  */
 export async function speakReply(
   sessionID: string,
@@ -94,6 +120,7 @@ export async function speakReply(
 ): Promise<string | undefined> {
   const state = await loadState();
   if (!state.enabled) return;
+  if (speaking !== sessionID && !claimFloor()) return;
   const started = ++epoch;
   speaking = sessionID;
   stopAudio();
@@ -107,11 +134,16 @@ export async function speakReply(
       log("summary failed, reading the start of the reply", error);
     }
   }
-  if (!speech || started !== epoch) return;
+  if (started !== epoch) return;
+  if (!speech) {
+    yieldFloor();
+    return;
+  }
   try {
     return (await say(speech, state.voice, started)) ? speech : undefined;
   } catch (error) {
     log("speaking the reply failed", error);
+    if (started === epoch) yieldFloor();
   }
 }
 
@@ -136,10 +168,12 @@ export async function runCommand(input: string): Promise<string> {
       await saveState({ enabled: true });
       return `Spoken summaries on (voice ${state.voice}). The first one downloads and loads the model, so it takes longer.`;
     case "off":
+      stopEveryone();
       interrupt();
       await saveState({ enabled: false });
       return "Spoken summaries off.";
     case "stop":
+      stopEveryone();
       interrupt();
       return "Playback stopped.";
     case "voices": {
@@ -160,14 +194,18 @@ export async function runCommand(input: string): Promise<string> {
       await saveState({ lang: argument, voice });
       return `Language set to ${argument} (voice ${voice}).`;
     }
-    case "test":
+    case "test": {
+      if (!claimFloor()) return `Something is already playing. Run /${COMMAND_NAME} stop to silence it.`;
+      const started = ++epoch;
       try {
-        await say(toSpeech(argument) || "Hello! Spoken summaries are working.", state.voice);
+        await say(toSpeech(argument) || "Hello! Spoken summaries are working.", state.voice, started);
         return `Playing a test with voice ${state.voice}.`;
       } catch (error) {
+        if (started === epoch) yieldFloor();
         log("test failed", error);
         return `Test failed: ${error instanceof Error ? error.message : String(error)}`;
       }
+    }
     default:
       return USAGE;
   }
