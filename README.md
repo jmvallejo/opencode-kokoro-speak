@@ -1,6 +1,9 @@
 # opencode-kokoro-speak
 
-Hear a short spoken summary of each reply in [OpenCode](https://opencode.ai). Speech is generated **on your machine** with [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) through [`kokoro-js`](https://www.npmjs.com/package/kokoro-js). There is no TTS server, API key or per-word cost, and your text is not sent anywhere to be spoken.
+[![npm](https://img.shields.io/npm/v/opencode-kokoro-speak)](https://www.npmjs.com/package/opencode-kokoro-speak)
+[![CI](https://github.com/jmvallejo/opencode-kokoro-speak/actions/workflows/ci.yml/badge.svg)](https://github.com/jmvallejo/opencode-kokoro-speak/actions/workflows/ci.yml)
+
+Hear a short spoken summary of each reply in [OpenCode](https://opencode.ai). Speech is generated **on your machine** with [Kokoro](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX) through [`kokoro-js`](https://www.npmjs.com/package/kokoro-js). There is no TTS server, speech API or extra API key. Summaries of longer replies are written by the model you are already using, which [costs a few tokens](#good-to-know).
 
 - **Short summaries, not read-alouds.** When a reply finishes, you hear a sentence or three meant for the ear. The text streams as usual.
 - **A menu in the terminal.** Type `/kokoro` to turn speech on or off, choose a voice or play a test.
@@ -9,27 +12,21 @@ Hear a short spoken summary of each reply in [OpenCode](https://opencode.ai). Sp
 
 ## Requirements
 
-- OpenCode V2 (tested on 2.6.3)
+- OpenCode V2 (tested on 2.6.3 and 2.6.7)
 - About 500 MB of disk space: dependencies plus a model of about 100 MB
 - An audio player: `afplay` (built into macOS), or `mpv`, `ffplay` or `aplay` on Linux and WSL
 
-Developed on macOS with Apple silicon. CI runs the tests on macOS and Linux, but nobody has listened to it on Linux or WSL yet, so reports are welcome.
+Developed on macOS with Apple silicon. It is tested on macOS and Linux, including installing it through OpenCode in a Linux container, but nobody has listened to it on real Linux or WSL hardware yet, so reports are welcome.
 
 ## Install
 
-Add the package to `~/.config/opencode/opencode.json`:
-
-```jsonc
-{ "plugins": ["opencode-kokoro-speak"] }
-```
-
-Then restart the background service so it picks up the new plugin. This stops running sessions.
-
 ```bash
-opencode service restart
+opencode plugin add opencode-kokoro-speak
 ```
 
-Open OpenCode, type `/kokoro`, turn **Spoken summaries** on and choose **Play a test**. The first time takes longer, because the model is downloaded from Hugging Face.
+This installs the plugin and adds it to your global OpenCode configuration.
+
+Then, in OpenCode, type `/kokoro`, turn **Spoken summaries** on and choose **Play a test**. The first time takes longer, because the model is downloaded from Hugging Face.
 
 OpenCode V1 is not supported by the npm package.
 
@@ -69,12 +66,12 @@ Speech is off by default. In the terminal UI, `/kokoro` opens a menu that stays 
 
 | Problem | What to do |
 | --- | --- |
-| `/kokoro` is missing | Run `opencode service restart`, then reopen OpenCode |
+| `/kokoro` is missing | Reopen OpenCode. If it is still missing, run `opencode service restart`, which stops running sessions |
 | Test plays, but replies are silent | Check `/kokoro status`, and keep the session on screen until the reply finishes |
 | Nothing plays | Check that an audio player is installed |
 | Anything else | Look in `~/.cache/opencode-kokoro/plugin.log` |
 
-To uninstall, remove the plugin from `opencode.json`, then delete `~/.cache/opencode-kokoro.json` and `~/.cache/opencode-kokoro/`.
+To uninstall, run `opencode plugin remove opencode-kokoro-speak`, then delete `~/.cache/opencode-kokoro.json` and `~/.cache/opencode-kokoro/`.
 
 ## How it works
 
