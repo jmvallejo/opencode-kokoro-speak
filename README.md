@@ -99,4 +99,6 @@ bun check
 
 ## License
 
-[MIT](LICENSE). The Kokoro model and `kokoro-js` are Apache-2.0 and are downloaded separately, not included here.
+This plugin's code is [MIT](LICENSE) licensed. Its dependencies and the Kokoro model keep their own licenses and are downloaded separately, not included here. The model and `kokoro-js` are Apache-2.0.
+
+`kokoro-js` uses `phonemizer`, which is labelled Apache-2.0 but includes [eSpeak NG](https://github.com/espeak-ng/espeak-ng), licensed under GPL-3.0-or-later. If you redistribute the plugin together with its dependencies, check what that requires of you.
